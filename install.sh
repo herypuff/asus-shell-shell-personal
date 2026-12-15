@@ -139,6 +139,13 @@ deploy() {
   cp -a "$CFG_SRC/rofi/asus.rasi" "$HOME/.config/rofi/asus.rasi"
   cp -a "$CFG_SRC/rofi/config.rasi" "$HOME/.config/rofi/config.rasi"
 
+  # mako (notificaciones)
+  if [ -f "$CFG_SRC/mako/config" ]; then
+    backup_if_exists "$HOME/.config/mako/config"
+    mkdir -p "$HOME/.config/mako"
+    cp -a "$CFG_SRC/mako/config" "$HOME/.config/mako/config"
+  fi
+
   # kitty (merge suave: solo nuestros archivos)
   mkdir -p "$HOME/.config/kitty"
   cp -a "$CFG_SRC/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
@@ -175,8 +182,8 @@ post_install() {
   echo "  2. Pon wallpapers en:  ~/Imágenes/wallpaper/"
   echo "  3. Abre el picker:     SUPER + W   (o: asus wallpaper pick)"
   echo "  4. Modo gaming:        SUPER + G"
-  echo "  5. Juegos Steam (Propiedades > Opciones de lanzamiento):"
-  echo "       $HOME/.config/asus/scripts/gaming/game-launch.sh %command%"
+  echo "  5. RDR2 (Steam > Propiedades > Opciones de lanzamiento):"
+  echo "       $HOME/.config/asus/scripts/gaming/rdr2-launch.sh %command%"
   echo
   echo "Backups (si había algo): $BACKUP_DIR"
 }

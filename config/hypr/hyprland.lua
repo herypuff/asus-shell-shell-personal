@@ -119,7 +119,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs ipc -p /home/hery/.config/asus/quickshell/shell.qml call launcher toggle"))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc -p /home/hery/.config/asus/quickshell/shell.qml call wallpaper pick"))
--- Modo gaming (blur/sombras/animaciones off + vrr) para juegos
+-- Modo gaming (blur/sombras/animaciones off + vrr) para RDR2/Steam
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("$HOME/.config/asus/scripts/gaming/gaming-mode.sh toggle"))
 
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
@@ -175,11 +175,11 @@ hl.window_rule({
     float = true,
 })
 
--- Juegos Steam/Proton: fullscreen automático (steam_app_*)
--- (si quieres mandarlos a un workspace fijo, agrega: workspace = "5 silent")
+-- RDR2 (Steam/Proton): abre fullscreen en su propio workspace
 hl.window_rule({
-    name = "steam-game-fullscreen",
-    match = { class = "^(steam_app_.*)$" },
+    name = "rdr2-fullscreen",
+    match = { class = "steam_app_1174180" },
+    workspace = "5 silent",
     fullscreen = true,
 })
 -- Cursor theme (Bibata black)

@@ -9,7 +9,7 @@ mi setup de escritorio en arch + hyprland. lo dejo aquí por si formateo la pc y
 - los colores se adaptan al wallpaper (rofi y kitty btw)
 - osd de volumen/brillo
 - cursor Bibata
-- modo gaming (`SUPER+G`): apaga blur/sombras/animaciones para ganar fps. avisa con notificación y sirve para cualquier juego
+- modo gaming (`SUPER+G`): apaga blur/sombras/animaciones para ganar fps. avisa con notificación (lo uso con RDR2)
 
 ## estructura
 
@@ -44,9 +44,9 @@ el install:
 - wallpapers en `~/Imágenes/wallpaper/`
 - picker: `SUPER + W` (o `asus wallpaper pick`)
 - modo gaming: `SUPER + G` (toggle, te avisa cuando se prende/apaga)
-- para juegos de Steam (Propiedades → Opciones de lanzamiento):
+- para RDR2 en Steam (Propiedades → Opciones de lanzamiento):
   ```
-  /home/hery/.config/asus/scripts/gaming/game-launch.sh %command%
+  /home/hery/.config/asus/scripts/gaming/rdr2-launch.sh %command%
   ```
   se activa al abrir el juego y se apaga al cerrarlo
 

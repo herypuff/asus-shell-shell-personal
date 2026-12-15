@@ -1,0 +1,24 @@
+# asus - notificaciones chicas, 5s
+font=sans 9
+background-color=#1a1a1af0
+text-color=#e6e6e6
+border-color=#ffffff30
+border-size=1
+border-radius=8
+width=280
+height=100
+padding=8
+margin=8
+outer-margin=10
+max-icon-size=32
+default-timeout=5000
+ignore-timeout=0
+layer=overlay
+anchor=top-right
+
+[urgency=low]
+default-timeout=4000
+
+[urgency=high]
+default-timeout=8000
+border-color=#ffb4b4aa
