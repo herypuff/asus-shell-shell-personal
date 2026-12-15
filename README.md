@@ -8,8 +8,9 @@ mi setup de escritorio en arch + hyprland. lo dejo aquí por si formateo la pc y
 - picker de wallpapers
 - los colores se adaptan al wallpaper (rofi y kitty btw)
 - osd de volumen/brillo
+- notificaciones (mako) chicas, se van a los 5s
 - cursor Bibata
-- modo gaming (`SUPER+G`): apaga blur/sombras/animaciones para ganar fps. avisa con notificación (lo uso con RDR2)
+- modo gaming (`SUPER+G`)
 
 ## estructura
 
@@ -18,9 +19,12 @@ asus-desktop/
   install.sh                 # instala dependencias + copia las configs
   config/
     asus/                    # -> ~/.config/asus (shell, scripts, tema, paleta)
-    hypr/hyprland.lua        # -> ~/.config/hypr/hyprland.lua
+    hypr/
+      hyprland.lua           # entrypoint (carga conf/*.lua)
+      conf/                  # monitors, keybinds, rules, look, input, env, autostart...
     rofi/                    # -> ~/.config/rofi/{asus.rasi,config.rasi}
     kitty/kitty.conf         # -> ~/.config/kitty/kitty.conf
+    mako/config              # -> ~/.config/mako/config
 ```
 
 ## instalar (arch + hyprland)
@@ -32,7 +36,7 @@ cd asus-desktop
 ```
 
 el install:
-- instala `yay` si no lo tengo
+- instala `yay` si no esta
 - instala dependencias (hyprland, quickshell, awww, rofi, kitty, mako, etc.)
 - hace backup de lo que ya tengas en `~/.local/state/asus/backup-<fecha>/`
 - copia la config a `~/.config`
@@ -44,11 +48,10 @@ el install:
 - wallpapers en `~/Imágenes/wallpaper/`
 - picker: `SUPER + W` (o `asus wallpaper pick`)
 - modo gaming: `SUPER + G` (toggle, te avisa cuando se prende/apaga)
-- para RDR2 en Steam (Propiedades → Opciones de lanzamiento):
+- para cualquier juego de Steam (Propiedades → Opciones de lanzamiento):
   ```
-  /home/hery/.config/asus/scripts/gaming/rdr2-launch.sh %command%
+  /home/hery/.config/asus/scripts/gaming/game-launch.sh %command%
   ```
-  se activa al abrir el juego y se apaga al cerrarlo
 
 ## dependencias
 
@@ -60,6 +63,3 @@ wl-clipboard, brightnessctl, playerctl, pipewire/wireplumber, libnotify, polkit-
 - la config de Hyprland es en **Lua** (`hyprland.lua`) (probado en 0.57.2).
 - los colores cambian según el wallpaper, no hay nada fijo.
 - revisa `config/hypr/hyprland.lua` por si tu monitor/rutas son otras.
-# asus-shell-shell-personal
-# asus-shell-shell-personal
-# asus-shell-shell-personal

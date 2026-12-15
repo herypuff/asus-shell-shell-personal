@@ -17,7 +17,7 @@ eval_lua() { [ "$HAS_HYPR" = 1 ] && hyprctl eval "$1" >/dev/null 2>&1 || true; }
 
 notify() { # titulo, cuerpo, urgencia
     command -v notify-send >/dev/null 2>&1 || return 0
-    notify-send -a "asus gaming" -u "${3:-normal}" -t 3000 "$1" "${2:-}" >/dev/null 2>&1 || true
+    notify-send -a "asus gaming" -u "${3:-normal}" -t 5000 "$1" "${2:-}" >/dev/null 2>&1 || true
 }
 
 set_blur()   { eval_lua "hl.config({ decoration = { blur = { enabled = $1 } } })"; }
@@ -57,8 +57,8 @@ on() {
     set_anim false
     set_vrr 1
     command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set performance >/dev/null 2>&1 || true
-    echo "asus: gaming ON (blur/shadow/anim off, vrr on)"
-    notify "Modo gaming ACTIVADO" "Blur, sombras y animaciones apagados · VRR on"
+    echo "asus: gaming ON (blur/shadow/anim off, vrr on, performance)"
+    notify "Modo gaming ACTIVADO" "Blur, sombras y animaciones apagados · VRR on · performance"
 }
 
 off() {
