@@ -26,7 +26,7 @@ asus-desktop/
 ## instalar (arch + hyprland)
 
 ```bash
-git clone <este-repo>.git
+git clone https://github.com/herypuff/asus-shell-shell-personal
 cd asus-desktop
 ./install.sh
 ```
