@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""asus CLI (MVP).
+
+Subcommands:
+  install           Deploy config to ~/.config/asus (backs up first)
+  update            Re-deploy repo config (supports --dry-run)
+  theme <image>     Generate palette/colors from wallpaper
+  doctor            Check dependencies and environment
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+APP = "asus"
+STATE_BACKUP_DIR = Path.home() / ".local/state/asus-backup"
+DEFAULT_CONFIG_TARGET = Path.home() / ".config/asus"
+HYPR_CONFIG_DIR = Path.home() / ".config/hypr"
+HYPR_MAIN_CONF = HYPR_CONFIG_DIR / "hyprland.conf"
+AUTOSTART_DIR = Path.home() / ".config/autostart"
+QUICKSHELL_AUTOSTART = AUTOSTART_DIR / "asus-quickshell.desktop"
+ASUS_HYPR_SOURCE = "source = ~/.config/asus/hypr/hyprland.conf"
+
+
+def repo_root() -> Path:
+    # cli/asus -> repo root
+    return Path(__file__).resolve().parents[1]
+
+
+def config_source() -> Path:
+    cand = repo_root() / "config"
+    return cand if cand.is_dir() else repo_root()
+
+
+def scripts_dir() -> Path:
+    return repo_root() / "scripts"
+
+
+def log(msg: str) -> None:
+    print(msg)
+
+
+def warn(msg: str) -> None:
+    print(f"[warn] {msg}")
+
+
+def ok(msg: str) -> None:
+    print(f"[ok] {msg}")
+
+
+def fail(msg: str) -> None:
+    print(f"[error] {msg}")
+
+
+def run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, text=True, capture_output=True, check=check)
+
+
+def which(name: str) -> str | None:
+    return shutil.which(name)
+
+
+def timestamp() -> str:
+    return dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def ensure_dir(path: Path, dry_run: bool) -> None:
+    if path.exists():
+        return
+    if dry_run:
+        log(f"[dry-run] mkdir -p {path}")
+    else:
+        path.mkdir(parents=True, exist_ok=True)
+
+
+def backup_path(target: Path, backup_root: Path) -> Path:
+    # Mirror path under backup root, with a suffix to avoid collisions.
+    rel = target.relative_to(Path.home()) if target.is_relative_to(Path.home()) else Path(target.name)
+    return backup_root / rel
+
+
+def copy_file(src: Path, dst: Path, *, dry_run: bool, backup_root: Path) -> str:
+    """Copy src->dst with backup. Returns action label."""
+    if dst.exists():
+        b = backup_path(dst, backup_root)
+        if dry_run:
+            log(f"[dry-run] backup {dst} -> {b}")
+        else:
+            b.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(dst, b)
+    if dry_run:
+        log(f"[dry-run] copy   {src} -> {dst}")
+        return "would-copy"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    return "copied"
+
+
+def copy_tree(src: Path, dst: Path, *, dry_run: bool, backup_root: Path) -> tuple[int, int]:
+    """Copy tree contents. Returns (files_copied, files_backed_up)."""
+    copied = 0
+    backed_up = 0
+    for path in sorted(src.rglob("*")):
+        rel = path.relative_to(src)
+        target = dst / rel
+        if path.is_dir():
+            ensure_dir(target, dry_run)
+            continue
+        if target.exists():
+            backed_up += 1
+        copy_file(path, target, dry_run=dry_run, backup_root=backup_root)
+        copied += 1
+    return copied, backed_up
+
+
+def make_executable(path: Path, dry_run: bool) -> None:
+    if not path.exists():
+        return
+    if dry_run:
+        log(f"[dry-run] chmod +x {path}")
+        return
+    mode = path.stat().st_mode
+    path.chmod(mode | 0o111)
+
+
+def write_text_file(path: Path, content: str, *, dry_run: bool, backup_root: Path) -> None:
+    """Write text file with backup if it already exists."""
+    if path.exists():
+        b = backup_path(path, backup_root)
+        if dry_run:
+            log(f"[dry-run] backup {path} -> {b}")
+        else:
+            b.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, b)
+    if dry_run:
+        log(f"[dry-run] write  {path}")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+
+
+def install_hyprland_entry(*, dry_run: bool, backup_root: Path) -> None:
+    """Install a safe Hyprland entry in ~/.config/hypr/.
+
+    - Creates ~/.config/hypr/ if needed.
+    - If hyprland.conf exists, appends the asus source line only if missing.
+    - If hyprland.conf does not exist, creates a minimal one that sources asus.
+    This only runs when explicitly requested via CLI flag.
+    """
+    ensure_dir(HYPR_CONFIG_DIR, dry_run)
+    if HYPR_MAIN_CONF.exists():
+        content = HYPR_MAIN_CONF.read_text()
+        if ASUS_HYPR_SOURCE in content:
+            log(f"[ok] hyprland entry already present: {HYPR_MAIN_CONF}")
+            return
+        new_content = content.rstrip() + "\n\n# asus\n" + ASUS_HYPR_SOURCE + "\n"
+        write_text_file(HYPR_MAIN_CONF, new_content, dry_run=dry_run, backup_root=backup_root)
+        ok(f"added asus source line to {HYPR_MAIN_CONF}")
+    else:
+        content = (
+            "# Hyprland config (created by asus)\n"
+            "# Sources the modular asus config.\n"
+            f"{ASUS_HYPR_SOURCE}\n"
+        )
+        write_text_file(HYPR_MAIN_CONF, content, dry_run=dry_run, backup_root=backup_root)
+        ok(f"created {HYPR_MAIN_CONF}")
+
+
+def install_quickshell_autostart(*, dry_run: bool, backup_root: Path) -> None:
+    """Install a Quickshell autostart desktop entry in ~/.config/autostart/.
+
+    Only runs when explicitly requested via CLI flag.
+    """
+    ensure_dir(AUTOSTART_DIR, dry_run)
+    desktop = f"""[Desktop Entry]
+Type=Application
+Name=asus Quickshell
+Comment=Start asus Quickshell shell
+Exec=qs -p {DEFAULT_CONFIG_TARGET / 'quickshell/shell.qml'}
+Terminal=false
+X-GNOME-Autostart-enabled=true
+"""
+    write_text_file(QUICKSHELL_AUTOSTART, desktop, dry_run=dry_run, backup_root=backup_root)
+    ok(f"installed autostart entry: {QUICKSHELL_AUTOSTART}")
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    log("asus doctor\n")
+    checks: list[tuple[str, bool, str]] = []
+
+    def add(name: str, ok_: bool, detail: str = "") -> None:
+        checks.append((name, ok_, detail))
+        mark = "OK" if ok_ else "MISSING"
+        line = f"  [{mark}] {name}"
+        if detail:
+            line += f"  ({detail})"
+        print(line)
+
+    # Core
+    add("python3", sys.version_info >= (3, 10), f"{sys.version_info.major}.{sys.version_info.minor}")
+    add("hyprland (Hyprland session)", bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")) or which("Hyprland") is not None,
+        "HYPRLAND_INSTANCE_SIGNATURE set" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else ("Hyprland found" if which("Hyprland") else "not detected"))
+    add("hyprctl", which("hyprctl") is not None, which("hyprctl") or "needed for mode reload/workspace info")
+    add("quickshell/qs", (which("qs") or which("quickshell")) is not None, which("qs") or which("quickshell") or "needed to run the shell")
+    add("brightnessctl", which("brightnessctl") is not None, which("brightnessctl") or "needed for brightness OSD/keys")
+    add("wpctl (PipeWire)", which("wpctl") is not None, which("wpctl") or "needed for volume OSD/keys")
+    add("pamixer (alt volume)", which("pamixer") is not None, which("pamixer") or "optional fallback")
+    add("kitty", which("kitty") is not None, which("kitty") or "terminal used by keybind")
+    add("jq", which("jq") is not None, which("jq") or "optional (useful for scripts)")
+
+    # Python deps
+    try:
+        import PIL  # noqa: F401
+        add("python-pillow", True, "Pillow import ok")
+    except Exception:
+        add("python-pillow", False, "install: sudo pacman -S python-pillow")
+
+    # Repo/files
+    src = config_source()
+    add("config source", src.exists(), str(src))
+    add("theme script", (scripts_dir() / "theme/generate_theme.py").exists(), str(scripts_dir() / "theme/generate_theme.py"))
+    add("backup dir (parent writable)", Path.home().exists(), str(STATE_BACKUP_DIR))
+
+    missing = [name for name, ok_, _ in checks if not ok_ and name in {"python3", "hyprctl", "quickshell/qs"}]
+    print()
+    if missing:
+        warn("Missing core dependencies: " + ", ".join(missing))
+        print("  Install suggestions (Arch): sudo pacman -S hyprland brightnessctl pipewire wireplumber kitty python-pillow jq")
+        print("  Quickshell: install from AUR/package per your setup (binary: qs/quickshell)")
+        return 1
+    ok("Core dependencies look good.")
+    return 0
+
+
+def install_or_update(*, dry_run: bool, mode: str, link_hypr: bool = False, install_autostart: bool = False) -> int:
+    src = config_source()
+    dst = DEFAULT_CONFIG_TARGET
+    backup_root = STATE_BACKUP_DIR / timestamp()
+    if not src.exists():
+        fail(f"Config source not found: {src}")
+        return 1
+
+    log(f"asus {mode}")
+    log(f"  source: {src}")
+    log(f"  target: {dst}")
+    log(f"  backup: {backup_root}")
+    log(f"  dry-run: {dry_run}")
+    log(f"  link-hypr: {link_hypr}")
+    log(f"  autostart-quickshell: {install_autostart}")
+    print()
+
+    ensure_dir(dst, dry_run)
+    copied, backed_up = copy_tree(src, dst, dry_run=dry_run, backup_root=backup_root)
+
+    # Ensure helper script is executable in target.
+    toggle = dst / "hypr/modes/toggle-gaming.sh"
+    make_executable(toggle, dry_run)
+
+    # Convenience: ensure active mode symlink exists (does not overwrite user choice).
+    active = dst / "hypr/modes/active.conf"
+    default_mode = dst / "hypr/modes/default.conf"
+    if not dry_run:
+        if not active.exists() and default_mode.exists():
+            active.symlink_to(default_mode.name)
+            log(f"[ok] created mode symlink {active} -> {default_mode.name}")
+    else:
+        if not active.exists():
+            log(f"[dry-run] ln -s {default_mode.name} {active}")
+
+    # Optional, explicit integrations (safe by default: off).
+    if link_hypr:
+        print()
+        log("Hyprland integration (--link-hypr):")
+        install_hyprland_entry(dry_run=dry_run, backup_root=backup_root)
+    if install_autostart:
+        print()
+        log("Quickshell autostart (--install-quickshell-autostart):")
+        install_quickshell_autostart(dry_run=dry_run, backup_root=backup_root)
+
+    print()
+    ok(f"{mode} complete. files={copied} backups={'(counted)' if backed_up else '0'}")
+    print()
+    print("Next steps:")
+    if not link_hypr:
+        print(f"  - Hyprland (manual): add to ~/.config/hypr/hyprland.conf:")
+        print(f"      {ASUS_HYPR_SOURCE}")
+        print(f"    Or rerun with: --link-hypr")
+    else:
+        print(f"  - Hyprland: entry ensured in {HYPR_MAIN_CONF}")
+    if not install_autostart:
+        print(f"  - Quickshell (manual): qs -p /home/hery/.config/asus/quickshell/shell.qml")
+        print(f"    Or rerun with: --install-quickshell-autostart")
+    else:
+        print(f"  - Quickshell autostart: {QUICKSHELL_AUTOSTART}")
+    print(f"  - Theme: python3 {repo_root()}/cli/asus theme /path/to/wallpaper.jpg")
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    return install_or_update(
+        dry_run=args.dry_run,
+        mode="install",
+        link_hypr=args.link_hypr,
+        install_autostart=args.install_quickshell_autostart,
+    )
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    return install_or_update(
+        dry_run=args.dry_run,
+        mode="update",
+        link_hypr=args.link_hypr,
+        install_autostart=args.install_quickshell_autostart,
+    )
+
+
+def cmd_theme(args: argparse.Namespace) -> int:
+    image = Path(args.image).expanduser().resolve()
+    if not image.exists():
+        fail(f"Image not found: {image}")
+        return 1
+
+    # Generate into repo config by default, or into deployed config with --target.
+    target = Path(args.config_root).expanduser().resolve() if args.config_root else config_source()
+    backup_root = STATE_BACKUP_DIR / timestamp()
+    dry_run = args.dry_run
+
+    # Back up generated outputs if they exist.
+    outputs = [
+        target / "shared/palette.json",
+        target / "quickshell/theme/Theme.qml",
+        target / "hypr/colors.conf",
+        target / "kitty/colors.conf",
+    ]
+    log("asus theme")
+    log(f"  image:  {image}")
+    log(f"  target: {target}")
+    log(f"  dry-run: {dry_run}")
+    for out in outputs:
+        if out.exists():
+            b = backup_path(out, backup_root)
+            if dry_run:
+                log(f"[dry-run] backup {out} -> {b}")
+            else:
+                b.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(out, b)
+
+    # Run generator script.
+    script = scripts_dir() / "theme/generate_theme.py"
+    cmd = [sys.executable, str(script), str(image), "--config-root", str(target)]
+    if dry_run:
+        cmd.append("--dry-run")
+    env = os.environ.copy()
+    proc = subprocess.run(cmd, env=env)
+    if proc.returncode != 0:
+        return proc.returncode
+
+    # Optional: reload hyprland if running and not dry-run.
+    if not dry_run and which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ok("hyprctl reload triggered")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="asus", description="asus desktop environment CLI (MVP)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    p_doc = sub.add_parser("doctor", help="Check dependencies and environment")
+    p_doc.set_defaults(func=cmd_doctor)
+
+    p_ins = sub.add_parser("install", help="Deploy config to /home/hery/.config/asus")
+    p_ins.add_argument("--dry-run", action="store_true", help="Show actions without writing")
+    p_ins.add_argument("--link-hypr", action="store_true",
+                       help="Add 'source = ~/.config/asus/hypr/hyprland.conf' to ~/.config/hypr/hyprland.conf (backs up first)")
+    p_ins.add_argument("--install-quickshell-autostart", action="store_true",
+                       help="Create ~/.config/autostart/asus-quickshell.desktop (backs up first)")
+    p_ins.set_defaults(func=cmd_install)
+
+    p_upd = sub.add_parser("update", help="Re-deploy repo config (backs up before overwriting)")
+    p_upd.add_argument("--dry-run", action="store_true", help="Show actions without writing")
+    p_upd.add_argument("--link-hypr", action="store_true",
+                       help="Ensure asus source line exists in ~/.config/hypr/hyprland.conf (backs up first)")
+    p_upd.add_argument("--install-quickshell-autostart", action="store_true",
+                       help="Create/update ~/.config/autostart/asus-quickshell.desktop (backs up first)")
+    p_upd.set_defaults(func=cmd_update)
+
+    p_th = sub.add_parser("theme", help="Generate colors from a wallpaper image")
+    p_th.add_argument("image", help="Path to wallpaper image")
+    p_th.add_argument("--config-root", help="Config root to write (default: repo config/)")
+    p_th.add_argument("--dry-run", action="store_true", help="Show actions without writing")
+    p_th.set_defaults(func=cmd_theme)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

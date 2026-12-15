@@ -1,0 +1,16 @@
+{
+  "name": "asus-generated",
+  "wallpaper": "/home/hery/Im\u00e1genes/wallpaper/wallpaperflare.com_wallpaper.jpg",
+  "colors": {
+    "bg": "#121212",
+    "surface": "#1E1E1E",
+    "surface_alt": "#151515",
+    "fg": "#E6E6E6",
+    "muted": "#9A9A9A",
+    "accent": "#979091",
+    "accent2": "#534F50",
+    "border": "#353434",
+    "danger": "#E07A7A",
+    "success": "#A8D5A2"
+  }
+}

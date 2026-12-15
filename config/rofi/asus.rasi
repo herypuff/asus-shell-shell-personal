@@ -1,0 +1,37 @@
+/* asus rofi theme (generated from wallpaper) */
+* {
+    bg:      #121212CC;
+    bg-alt:  #1E1E1E;
+    bg-sel:  #97909122;
+    fg:      #E6E6E6;
+    muted:   #9A9A9A;
+    accent:  #979091;
+    border:  #353434;
+    background-color: transparent;
+    text-color: @fg;
+    font: "JetBrains Mono 11";
+}
+window {
+    location: center;
+    width: 560px;
+    border: 1px;
+    border-color: @border;
+    border-radius: 12px;
+    background-color: @bg;
+    padding: 14px;
+}
+mainbox { spacing: 10px; children: [ inputbar, listview ]; }
+inputbar {
+    spacing: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: @bg-alt;
+    children: [ prompt, entry ];
+}
+prompt { text-color: @accent; }
+entry { placeholder: "Buscar..."; placeholder-color: @muted; }
+listview { lines: 8; columns: 1; fixed-height: false; spacing: 4px; scrollbar: false; }
+element { padding: 8px 10px; border-radius: 8px; }
+element normal.normal, element alternate.normal { background-color: transparent; text-color: @fg; }
+element selected.normal { background-color: @bg-sel; text-color: @accent; }
+element-text { highlight: bold #979091; }
